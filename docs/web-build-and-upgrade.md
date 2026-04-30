@@ -6,10 +6,10 @@
 
 ## 一、前置信息
 
-- 前端代码目录：[web/](file:///d:/huiyida/AI%E7%A0%94%E5%8F%91/skillhub/web)
-- 构建配置：[web/Dockerfile](file:///d:/huiyida/AI%E7%A0%94%E5%8F%91/skillhub/web/Dockerfile)
-- 生产编排：[compose.release.yml](file:///d:/huiyida/AI%E7%A0%94%E5%8F%91/skillhub/compose.release.yml)
-- 生产环境变量：`.env.release`（由 [.env.release.draft](file:///d:/huiyida/AI%E7%A0%94%E5%8F%91/skillhub/.env.release.draft) 复制修改得到）
+- 前端代码目录：[web/](../web)
+- 构建配置：[web/Dockerfile](../web/Dockerfile)
+- 生产编排：[compose.release.yml](../compose.release.yml)
+- 生产环境变量：`.env.release`（由 [.env.release.draft](../.env.release.draft) 复制修改得到）
 
 `compose.release.yml` 中 `web` 服务的镜像引用为：
 
@@ -19,6 +19,42 @@ pull_policy: never
 ```
 
 > `pull_policy: never` 意味着 Docker **不会**从镜像仓库拉取，只会使用本地同名同 tag 的镜像。所以打包出来的镜像名与 tag **必须**和 `.env.release` 中的 `SKILLHUB_WEB_IMAGE` + `SKILLHUB_VERSION` 完全一致，否则就会"用不上新镜像"。
+
+### 小技巧：为 `.env.release` 建立 `.env` 软链接
+
+`docker compose` 默认会自动加载当前目录下的 `.env` 文件。给 `.env.release` 建一个软链接到 `.env` 后，后续所有命令就可以 **省略 `--env-file .env.release`**，直接写 `docker compose -f compose.release.yml ...`。
+
+**Linux / macOS：**
+
+```bash
+# 仓库根目录执行，一次即可
+ln -sf .env.release .env
+```
+
+**Windows（PowerShell，管理员）：**
+
+```powershell
+# 推荐使用软链接；如遇权限问题可改用 New-Item -ItemType HardLink
+New-Item -ItemType SymbolicLink -Path .env -Target .env.release
+```
+
+**Windows（cmd，管理员）：**
+
+```cmd
+mklink .env .env.release
+```
+
+建立之后，所有 `docker compose` 命令都可以简化：
+
+```bash
+# 原命令
+docker compose --env-file .env.release -f compose.release.yml up -d web
+
+# 简化后
+docker compose -f compose.release.yml up -d web
+```
+
+> 注意：`.env` 不要提交到 Git；且只应指向当前环境真正使用的那一份 env（如生产机指向 `.env.release`，测试机指向 `.env.staging`）。
 
 ---
 
@@ -167,7 +203,7 @@ SKILLHUB_VERSION=v0.1.0-beta.4 \
 | 容器一直用老镜像 | 打包 tag 与 env 不一致 | 核对 `SKILLHUB_WEB_IMAGE` 与 `SKILLHUB_VERSION` |
 | 拉不到镜像 | `pull_policy: never`，但本地没有该 tag | 本地 build，或临时删掉 `pull_policy` 并 `docker compose pull web` |
 | 构建失败 | `pnpm install --frozen-lockfile` 与 lockfile 不一致 | 先 `pnpm install` 更新 lockfile，再提交并重新构建 |
-| nginx 启动失败 | 运行时配置模板注入失败 | 查看 [docker-entrypoint.d/30-runtime-config.sh](file:///d:/huiyida/AI%E7%A0%94%E5%8F%91/skillhub/web/docker-entrypoint.d/30-runtime-config.sh) 与 [runtime-config.js.template](file:///d:/huiyida/AI%E7%A0%94%E5%8F%91/skillhub/web/runtime-config.js.template) |
+| nginx 启动失败 | 运行时配置模板注入失败 | 查看 [web/docker-entrypoint.d/30-runtime-config.sh](../web/docker-entrypoint.d/30-runtime-config.sh) 与 [web/runtime-config.js.template](../web/runtime-config.js.template) |
 
 ---
 
